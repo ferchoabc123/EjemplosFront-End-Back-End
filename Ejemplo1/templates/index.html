@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Validación OWASP</title>
+    <style>
+        /* Estilos básicos para la retroalimentación visual */
+        .valido { border-color: green; outline: none; }
+        .invalido { border-color: red; outline: none; }
+        .mensaje-error { color: red; font-size: 0.8em; display: none; }
+    </style>
+</head>
+<body>
+    <h2>Registro de Usuario</h2>
+    <form id="registroForm">
+        <div>
+            <label for="correo">Correo Electrónico:</label>
+            <input type="text" id="correo" name="correo" placeholder="ejemplo@correo.com">
+            <span id="error-correo" class="mensaje-error">Formato de correo inválido.</span>
+        </div>
+        <br>
+        <div>
+            <label for="edad">Edad:</label>
+            <input type="text" id="edad" name="edad" placeholder="Ej: 25">
+            <span id="error-edad" class="mensaje-error">Debe ser un número entero entre 1 y 120.</span>
+        </div>
+        <br>
+        <button type="submit" id="btn-submit" disabled>Enviar</button>
+    </form>
+
+    <script>
+        // --- LÓGICA DE VALIDACIÓN EN TIEMPO REAL ---
+
+        const correoInput = document.getElementById('correo');
+        const edadInput = document.getElementById('edad');
+        const btnSubmit = document.getElementById('btn-submit');
+
+        // Expresión regular estándar para formato de correo
+        const regexCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        // Función para verificar todo el formulario y habilitar el botón
+        function validarFormulario() {
+            const correoValido = regexCorreo.test(correoInput.value);
+            // Verifica que sea un número, entero, y esté en un rango lógico
+            const edadNum = Number(edadInput.value);
+            const edadValida = Number.isInteger(edadNum) && edadNum > 0 && edadNum <= 120;
+
+            btnSubmit.disabled = !(correoValido && edadValida);
+        }
+
+        // Evento que se dispara cada vez que el usuario teclea en el correo
+        correoInput.addEventListener('input', function() {
+            if (regexCorreo.test(this.value)) {
+                this.className = 'valido';
+                document.getElementById('error-correo').style.display = 'none';
+            } else {
+                this.className = 'invalido';
+                document.getElementById('error-correo').style.display = 'block';
+            }
+            validarFormulario();
+        });
+
+        // Evento que se dispara cada vez que el usuario teclea en la edad
+        edadInput.addEventListener('input', function() {
+            const valor = Number(this.value);
+            if (Number.isInteger(valor) && valor > 0 && valor <= 120) {
+                this.className = 'valido';
+                document.getElementById('error-edad').style.display = 'none';
+            } else {
+                this.className = 'invalido';
+                document.getElementById('error-edad').style.display = 'block';
+            }
+            validarFormulario();
+        });
+
+        // ... (código anterior de validación en tiempo real) ...
+
+        // Lógica para enviar los datos a Python cuando se hace clic en Enviar
+        const formulario = document.getElementById('registroForm');
+
+        formulario.addEventListener('submit', function(evento) {
+            // Evitamos que la página se recargue
+            evento.preventDefault(); 
+
+            // Recolectamos los datos
+            const datos = {
+                correo: correoInput.value,
+                edad: edadInput.value
+            };
+
+            // Enviamos los datos a la ruta '/procesar' de nuestro Python
+            fetch('/procesar', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(datos)
+            })
+            .then(respuesta => respuesta.json())
+            .then(resultado => {
+                if (resultado.validacion_exitosa) {
+                    alert("¡Éxito! El servidor dice: " + resultado.detalle);
+                } else {
+                    alert("Error de seguridad: \n" + resultado.detalle.join("\n"));
+                }
+            })
+            .catch(error => console.error('Error:', error));
+        });
+    </script>
+</body>
+</html>

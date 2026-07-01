@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>OWASP: Restricción de Longitud</title>
+    <style>
+        /* Estilos de ayuda visual */
+        .valido { border-color: green; outline: none; }
+        .invalido { border-color: red; outline: none; }
+        .contador { font-size: 0.85em; color: gray; }
+        .alerta { color: red; font-weight: bold; }
+        .mensaje-error { color: red; font-size: 0.8em; display: none; }
+    </style>
+</head>
+<body>
+    <h2>Formulario Seguro (Control de Longitud)</h2>
+    <form id="longitudForm">
+        
+        <div>
+            <label for="usuario">Nombre de Usuario (4 a 12 caracteres):</label><br>
+            <input type="text" id="usuario" name="usuario" maxlength="12" placeholder="Ej: fer_dev">
+            <span id="cuenta-usuario" class="contador">0 / 12 caracteres</span>
+            <p id="error-usuario" class="mensaje-error">El usuario debe tener entre 4 y 12 caracteres.</p>
+        </div>
+        <br>
+
+        <div>
+            <label for="comentario">Comentario (Máximo 150 caracteres):</label><br>
+            <textarea id="comentario" name="comentario" maxlength="150" rows="4" cols="40" placeholder="Escribe tu mensaje aquí..."></textarea>
+            <br>
+            <span id="cuenta-comentario" class="contador">0 / 150 caracteres</span>
+            <p id="error-comentario" class="mensaje-error">El comentario no puede exceder los 150 caracteres.</p>
+        </div>
+        <br>
+
+        <button type="submit" id="btn-enviar" disabled>Enviar al Servidor</button>
+    </form>
+
+    <script>
+        // --- ELEMENTOS DEL DOM ---
+        const usuarioInput = document.getElementById('usuario');
+        const comentarioInput = document.getElementById('comentario');
+        const cuentaUsuario = document.getElementById('cuenta-usuario');
+        const cuentaComentario = document.getElementById('cuenta-comentario');
+        const btnEnviar = document.getElementById('btn-enviar');
+
+        // --- VALIDACIÓN GLOBAL DEL FORMULARIO ---
+        function validarFormulario() {
+            const uLargo = usuarioInput.value.length;
+            const cLargo = comentarioInput.value.length;
+
+            // El usuario debe cumplir estrictamente el rango
+            const usuarioValido = (uLargo >= 4 && uLargo <= 12);
+            // El comentario no debe pasarse del máximo
+            const comentarioValido = (cLargo <= 150);
+
+            // Habilitamos el botón solo si ambos campos son correctos
+            btnEnviar.disabled = !(usuarioValido && comentarioValido);
+        }
+
+        // --- EVENTO PARA EL NOMBRE DE USUARIO ---
+        usuarioInput.addEventListener('input', function() {
+            const largo = this.value.length;
+            cuentaUsuario.textContent = `${largo} / 12 caracteres`;
+
+            if (largo >= 4 && largo <= 12) {
+                this.className = 'valido';
+                document.getElementById('error-usuario').style.display = 'none';
+            } else {
+                this.className = 'invalido';
+                document.getElementById('error-usuario').style.display = 'block';
+            }
+            validarFormulario();
+        });
+
+        // --- EVENTO PARA EL COMENTARIO ---
+        comentarioInput.addEventListener('input', function() {
+            const largo = this.value.length;
+            cuentaComentario.textContent = `${largo} / 150 caracteres`;
+
+            if (largo <= 150) {
+                this.className = 'valido';
+                document.getElementById('error-comentario').style.display = 'none';
+            } else {
+                this.className = 'invalido';
+                // Cambia el color del contador a rojo si se acerca o rompe el límite
+                cuentaComentario.className = 'contador alerta';
+                document.getElementById('error-comentario').style.display = 'block';
+            }
+            validarFormulario();
+        });
+
+        // --- ENVÍO DE DATOS A PYTHON (FLASK) ---
+        document.getElementById('longitudForm').addEventListener('submit', function(e) {
+            e.preventDefault(); // Detener recarga de página
+
+            const datos = {
+                usuario: usuarioInput.value,
+                comentario: comentarioInput.value
+            };
+
+            // Enviamos la petición POST al backend
+            fetch('/procesar_longitud', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(datos)
+            })
+            .then(res => res.json())
+            .then(resultado => {
+                if (resultado.valido) {
+                    alert("Servidor responde exitosamente:\n" + resultado.mensaje);
+                } else {
+                    alert("¡ALERTA DE SEGURIDAD EN SERVIDOR!\n" + resultado.errores.join("\n"));
+                }
+            })
+            .catch(err => console.error("Error al conectar con el servidor:", err));
+        });
+    </script>
+</body>
+</html>

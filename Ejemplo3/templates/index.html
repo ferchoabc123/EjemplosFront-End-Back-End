@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>OWASP: Saneamiento de Rutas</title>
+    <style>
+        .valido { border-color: green; outline: none; }
+        .invalido { border-color: red; outline: none; }
+        .mensaje-error { color: red; font-size: 0.8em; display: none; }
+        .consola { background: #333; color: #0f0; padding: 10px; font-family: monospace; }
+    </style>
+</head>
+<body>
+    <h2>Visor de Registros Médicos</h2>
+    <p>Ingresa el nombre del documento del paciente que deseas consultar.</p>
+    
+    <form id="archivoForm">
+        <div>
+            <label for="nombre_archivo">Nombre del archivo (ej. radiografia_01.pdf):</label><br>
+            <input type="text" id="nombre_archivo" name="nombre_archivo" size="40">
+            <p id="error-archivo" class="mensaje-error">El nombre no puede contener barras ( / o \ ) ni puntos suspensivos (..)</p>
+        </div>
+        <br>
+        <button type="submit" id="btn-enviar" disabled>Solicitar Documento</button>
+    </form>
+
+    <div id="resultado" class="consola" style="display:none; margin-top: 20px;"></div>
+
+    <script>
+        const archivoInput = document.getElementById('nombre_archivo');
+        const btnEnviar = document.getElementById('btn-enviar');
+        const resultadoDiv = document.getElementById('resultado');
+
+        // Expresión regular que PROHÍBE explícitamente /, \ y ..
+        const patronInseguro = /[\/\\]|\.\./;
+
+        archivoInput.addEventListener('input', function() {
+            const valor = this.value;
+            
+            // Si el campo está vacío o contiene caracteres de Path Traversal
+            if (valor === "" || patronInseguro.test(valor)) {
+                this.className = 'invalido';
+                document.getElementById('error-archivo').style.display = 'block';
+                btnEnviar.disabled = true;
+            } else {
+                this.className = 'valido';
+                document.getElementById('error-archivo').style.display = 'none';
+                btnEnviar.disabled = false;
+            }
+        });
+
+        document.getElementById('archivoForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            resultadoDiv.style.display = 'none';
+
+            const datos = { archivo: archivoInput.value };
+
+            fetch('/descargar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(datos)
+            })
+            .then(res => res.json())
+            .then(resultado => {
+                resultadoDiv.style.display = 'block';
+                if (resultado.seguro) {
+                    resultadoDiv.style.color = '#0f0'; // Verde para éxito
+                    resultadoDiv.innerText = "ACCESO PERMITIDO:\n" + resultado.mensaje;
+                } else {
+                    resultadoDiv.style.color = '#f00'; // Rojo para alerta de seguridad
+                    resultadoDiv.innerText = "BLOQUEO DE SEGURIDAD:\n" + resultado.errores.join("\n");
+                }
+            })
+            .catch(err => console.error("Error:", err));
+        });
+    </script>
+</body>
+</html>

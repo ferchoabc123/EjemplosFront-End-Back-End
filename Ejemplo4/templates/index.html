@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>OWASP: Lista Blanca (Allow-list)</title>
+    <style>
+        .valido { border-color: green; }
+        .invalido { border-color: red; }
+        .mensaje-error { color: red; font-size: 0.8em; display: none; }
+    </style>
+</head>
+<body>
+    <h2>Ingreso de Datos de Paciente</h2>
+    <form id="pacienteForm">
+        
+        <div>
+            <label for="id_paciente">ID del Paciente (Debe ser 'PAC-' seguido de 4 números):</label><br>
+            <input type="text" id="id_paciente" name="id_paciente" placeholder="Ej: PAC-1024">
+            <p id="error-id" class="mensaje-error">El ID debe seguir exactamente el formato PAC-XXXX.</p>
+        </div>
+        <br>
+
+        <div>
+            <label for="tipo_sangre">Grupo Sanguíneo:</label><br>
+            <select id="tipo_sangre" name="tipo_sangre">
+                <option value="">-- Selecciona una opción --</option>
+                <option value="A+">A+</option>
+                <option value="A-">A-</option>
+                <option value="B+">B+</option>
+                <option value="B-">B-</option>
+                <option value="O+">O+</option>
+                <option value="O-">O-</option>
+                <option value="AB+">AB+</option>
+                <option value="AB-">AB-</option>
+            </select>
+            <p id="error-sangre" class="mensaje-error">Debes seleccionar un tipo de sangre válido.</p>
+        </div>
+        <br>
+
+        <button type="submit" id="btn-enviar" disabled>Registrar Paciente</button>
+    </form>
+
+    <script>
+        const idInput = document.getElementById('id_paciente');
+        const sangreSelect = document.getElementById('tipo_sangre');
+        const btnEnviar = document.getElementById('btn-enviar');
+
+        // Regex para obligar a que sea exactamente PAC- seguido de 4 dígitos
+        const patronID = /^PAC-\d{4}$/;
+
+        function validarFormulario() {
+            const idValido = patronID.test(idInput.value);
+            const sangreValida = sangreSelect.value !== "";
+
+            btnEnviar.disabled = !(idValido && sangreValida);
+        }
+
+        idInput.addEventListener('input', function() {
+            if (patronID.test(this.value)) {
+                this.className = 'valido';
+                document.getElementById('error-id').style.display = 'none';
+            } else {
+                this.className = 'invalido';
+                document.getElementById('error-id').style.display = 'block';
+            }
+            validarFormulario();
+        });
+
+        sangreSelect.addEventListener('change', function() {
+            if (this.value !== "") {
+                this.className = 'valido';
+                document.getElementById('error-sangre').style.display = 'none';
+            } else {
+                this.className = 'invalido';
+                document.getElementById('error-sangre').style.display = 'block';
+            }
+            validarFormulario();
+        });
+
+        document.getElementById('pacienteForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const datos = {
+                id_paciente: idInput.value,
+                tipo_sangre: sangreSelect.value
+            };
+
+            fetch('/procesar_whitelist', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(datos)
+            })
+            .then(res => res.json())
+            .then(resultado => {
+                if (resultado.valido) {
+                    alert("✅ " + resultado.mensaje);
+                } else {
+                    alert("❌ ALERTA DE SEGURIDAD:\n" + resultado.errores.join("\n"));
+                }
+            })
+            .catch(err => console.error("Error:", err));
+        });
+    </script>
+</body>
+</html>
